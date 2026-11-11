@@ -15,14 +15,14 @@ source('util/classic_bn_theme.r')
 # load fits ---------------------------------------------------------------
 
 # load in models
-b1_model <- read_rds('fits/b1_final.rds')
-b2_model <- read_rds('fits/b2_final.rds')
+b1_model <- read_rds('fits/b1_full_final.rds')
+b2_model <- read_rds('fits/b2_full_final.rds')
 
 # load in datasets
 b1_data <- read_csv('data/model_1_data.csv')
 b2_data <- read_csv('data/model_2_data.csv')
 
-# attach data to models
+# attach datasets
 set_modeldata(b1_model, b1_data)
 set_modeldata(b2_model, b2_data)
 
@@ -45,7 +45,8 @@ summary_table1 <- draws1 |>
   summarise_draws() |> 
   filter(str_detect(variable, 'b_')) |> 
   mutate(
-    across(mean:rhat, \(x) round(x, 2))
+    across(mean:rhat, \(x) round(x, 2)), 
+    across(ends_with('ESS'), round)
   ) |> 
   mutate(
     model = if_else(str_detect(variable, '_hu_'), 'hurdle', 'count'), 
@@ -62,20 +63,36 @@ summary_table1 <- draws1 |>
 # separate hurdle and count and arrange into markdown table
 summary_table_hurdle1 <- summary_table1 |> 
   filter(model == 'hurdle') |> 
-  select(mean:ess_tail, clean_term) |> 
+  select(mean:rhat, clean_term) |> 
   relocate(clean_term) |> 
+  mutate(
+    outside_zero = (q5 > 0 & q95 > 0) | (q5 < 0 & q95 < 0)
+  ) |> 
+  mutate(across(
+    .cols = clean_term:q95,
+    .fns = ~ ifelse(outside_zero, paste0("**", .x, "**"), as.character(.x))
+  )) |> 
+  select(-outside_zero) |> 
   knitr::kable(
     format = 'markdown',
-    col.names = c('Parameter', 'Mean', 'Median', 'SD', 'MAD', 'Lower C.I.', 'Upper C.I.', 'Rhat', 'Bulk ESS', 'Tail ESS')
+    col.names = c('Parameter', 'Mean', 'Median', 'SD', 'MAD', 'Lower C.I.', 'Upper C.I.', 'Rhat')
   )
 
-summary_table_count1 <- summary_table_clean |> 
+summary_table_count1 <- summary_table1 |> 
   filter(model == 'count') |> 
-  select(mean:ess_tail, clean_term) |> 
+  select(mean:rhat, clean_term) |> 
   relocate(clean_term) |> 
+  mutate(
+    outside_zero = (q5 > 0 & q95 > 0) | (q5 < 0 & q95 < 0)
+  ) |> 
+  mutate(across(
+    .cols = clean_term:q95,
+    .fns = ~ ifelse(outside_zero, paste0("**", .x, "**"), as.character(.x))
+  )) |> 
+  select(-outside_zero) |> 
   knitr::kable(
     format = 'markdown',
-    col.names = c('Parameter', 'Mean', 'Median', 'SD', 'MAD', 'Lower C.I.', 'Upper C.I.', 'Rhat', 'Bulk ESS', 'Tail ESS')
+    col.names = c('Parameter', 'Mean', 'Median', 'SD', 'MAD', 'Lower C.I.', 'Upper C.I.', 'Rhat')
   )
 
 # get a numerical summary of the model parameters for second experiment
@@ -100,20 +117,36 @@ summary_table2 <- draws2 |>
 # separate hurdle and count and arrange into markdown table
 summary_table_hurdle2 <- summary_table2 |> 
   filter(model == 'hurdle') |> 
-  select(mean:ess_tail, clean_term) |> 
+  select(mean:rhat, clean_term) |> 
   relocate(clean_term) |> 
+  mutate(
+    outside_zero = (q5 > 0 & q95 > 0) | (q5 < 0 & q95 < 0)
+  ) |> 
+  mutate(across(
+    .cols = clean_term:q95,
+    .fns = ~ ifelse(outside_zero, paste0("**", .x, "**"), as.character(.x))
+  )) |> 
+  select(-outside_zero) |> 
   knitr::kable(
     format = 'markdown',
-    col.names = c('Parameter', 'Mean', 'Median', 'SD', 'MAD', 'Lower C.I.', 'Upper C.I.', 'Rhat', 'Bulk ESS', 'Tail ESS')
+    col.names = c('Parameter', 'Mean', 'Median', 'SD', 'MAD', 'Lower C.I.', 'Upper C.I.', 'Rhat')
   )
 
-summary_table_count2 <- summary_table_clean |> 
+summary_table_count2 <- summary_table2 |> 
   filter(model == 'count') |> 
-  select(mean:ess_tail, clean_term) |> 
+  select(mean:rhat, clean_term) |> 
   relocate(clean_term) |> 
+  mutate(
+    outside_zero = (q5 > 0 & q95 > 0) | (q5 < 0 & q95 < 0)
+  ) |> 
+  mutate(across(
+    .cols = clean_term:q95,
+    .fns = ~ ifelse(outside_zero, paste0("**", .x, "**"), as.character(.x))
+  )) |> 
+  select(-outside_zero) |> 
   knitr::kable(
     format = 'markdown',
-    col.names = c('Parameter', 'Mean', 'Median', 'SD', 'MAD', 'Lower C.I.', 'Upper C.I.', 'Rhat', 'Bulk ESS', 'Tail ESS')
+    col.names = c('Parameter', 'Mean', 'Median', 'SD', 'MAD', 'Lower C.I.', 'Upper C.I.', 'Rhat')
   )
 
 # kable tables for markdown report
@@ -121,6 +154,83 @@ write_lines(summary_table_hurdle1, 'tables/b1_hurdle_table.md')
 write_lines(summary_table_hurdle2, 'tables/b2_hurdle_table.md')
 write_lines(summary_table_count1, 'tables/b1_count_table.md')
 write_lines(summary_table_count2, 'tables/b2_count_table.md')
+
+
+# visualizing parameter comparisons ---------------------------------------
+
+# clean up draws for plotting
+draws1_long <- draws1 |>
+  select(starts_with('b_')) |> 
+  pivot_longer(everything(), names_to = 'par', values_to = 'draw') |> 
+  mutate(
+    par = factor(par),
+    model = if_else(str_detect(par, '_hu_'), 'hurdle', 'count'), 
+    clean_term = par |> 
+      str_replace_all('^b_|\\d+|c_|hu_', '') |> 
+      str_replace_all('_', ' ') |> 
+      str_replace_all(':', ' x ')
+  ) |> 
+  mutate(
+    term_level = if_else(str_detect(clean_term, 'Intercept'), -1, str_count(clean_term, ' x ')), 
+    clean_term = fct_reorder(factor(clean_term), term_level), 
+    experiment = 1
+  )
+
+draws2_long <- draws2 |>
+  select(starts_with('b_')) |> 
+  pivot_longer(everything(), names_to = 'par', values_to = 'draw') |> 
+  mutate(
+    par = factor(par),
+    model = if_else(str_detect(par, '_hu_'), 'hurdle', 'count'), 
+    clean_term = par |> 
+      str_replace_all('^b_|\\d+|c_|hu_', '') |> 
+      str_replace_all('_', ' ') |> 
+      str_replace_all(':', ' x ')
+  ) |> 
+  mutate(
+    term_level = if_else(str_detect(clean_term, 'Intercept'), -1, str_count(clean_term, ' x ')), 
+    clean_term = fct_reorder(factor(clean_term), term_level), 
+    experiment = 2
+  )
+
+# merge models
+all_draws_long <- draws1_long |> 
+  bind_rows(draws2_long) |> 
+  mutate(
+    experiment = factor(experiment)
+  ) |> 
+  group_by(experiment, model, clean_term) |> 
+  mean_hdi(draw, .width = c(.5, .8, .95)) |> 
+  ungroup() |> 
+  filter(
+    !(str_detect(clean_term, 'Intercept') & model == 'count' & .width == .95 & .upper - .lower < .1)
+  ) # for some reason, this is outputting multiple means and errant ci values for specifically intercepts of count models
+
+# create easy visual of effects for both models at once
+all_draws_long |> 
+  filter(.width == .95) |> 
+  ggplot() +
+  geom_vline(xintercept = 0, linetype = 3) +
+  geom_pointinterval(
+    aes(
+      x = draw, 
+      xmin = .lower, xmax = .upper,
+      y = clean_term,
+      color = experiment
+    ),
+    position = position_dodge(width = .5)
+  ) +
+  labs(
+    x = 'Estimate', 
+    y = ''
+  ) +
+  scale_x_continuous(breaks = seq(-2, 2, 1)) +
+  scale_color_manual('Experiment', values = c('grey', 'grey30')) +
+  classic_bn_theme() + 
+  facet_wrap(~model, scale = 'free_x')
+
+# save
+ggsave('fig_output/exp_par_comparison.png', device = 'png', units = 'in', height = 6, width = 12, dpi = 300)
 
 # plot out halfeyes for easy visual
 b_halfeyes <- draws2 |> 
@@ -182,31 +292,39 @@ plot_b2_data <- b2_data |>
   )
 
 # response type, sex, trial
-preds <- b2_model |> 
+preds <- b1_model |> 
   predictions(
     newdata = datagrid(
       sex = unique,
       response_type = unique, 
       c_trial = seq(min(b1_data$c_trial), max(b1_data$c_trial), length.out = 10)
-    ), 
+    ),
     re_formula = NA # exclude uncertainty from REs?
   ) |> 
   posterior_draws()
 
 preds |> 
   mutate(
-    sex = factor(if_else(sex == 'M', 'Male', 'Female')), # uncomment if model 1
     response_type = factor(if_else(response_type == 'entries', 'Head entry', 'Lever press'))
   ) |> 
+  group_by(sex, response_type, c_trial) |> 
+  median_qi(draw, .width = c(.5, .8, .95)) |> 
+  mutate(
+    obs_width = .upper - .lower
+  ) |> 
+  filter(!(.width == .95 & obs_width < .2)) |> 
   ggplot(aes(x = c_trial, y = draw)) + 
   geom_point(
-    data = plot_b2_data, 
+    data = plot_b1_data, 
     aes(x = c_trial, y = count), 
     alpha = .1, 
     shape = 1
   ) +
-  stat_lineribbon(point_interval = 'median_hdi', alpha = .7) + 
-  scale_fill_manual('Density interval', values = c('grey95', 'grey80', 'grey40')) + 
+  geom_lineribbon(
+    aes(ymin = .lower, ymax = .upper, fill = factor(.width)), 
+    alpha = .7, linewidth = .75
+  ) + 
+  scale_fill_manual('Quantile', values = c('grey40','grey80', 'grey95')) + 
   scale_x_continuous(
     'Trial', 
     breaks = seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10), 
@@ -219,37 +337,43 @@ preds |>
   classic_bn_theme() +
   facet_grid(cols = vars(response_type), rows = vars(sex))
 
-ggsave('fig_output/b2_resp_trial_sex_ixn_w_data.png', device = 'png', width = 8, height = 6, units = 'in')
+ggsave('fig_output/b1_resp_trial_sex_ixn_w_data.png', device = 'png', width = 8, height = 6, units = 'in', dpi = 300)
 
-# model 1
-# trial x drug
-preds <- b1_model |> 
+# b2 model, how does opposite sign of effect change interpretation?
+preds <- b2_model |> 
   predictions(
     newdata = datagrid(
-      c_drug = unique, 
-      c_trial = seq(min(b1_data$c_trial), max(b1_data$c_trial), length.out = 10)
+      sex = unique,
+      response_type = unique, 
+      c_trial = seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10)
     ), 
     re_formula = NA # exclude uncertainty from REs?
   ) |> 
-  posterior_draws() |> 
-  mutate(
-    drug_label = factor(
-      c_drug, 
-      levels = sort(unique(c_drug)), 
-      labels = c('Saline', str_c(sort(unique(plot_b1_data$drug))[-1], ' mg/L'))
-    )
-  )
+  posterior_draws()
 
 preds |> 
+  mutate(
+    sex = factor(if_else(sex == 'M', 'Male', 'Female')), 
+    response_type = factor(if_else(response_type == 'entries', 'Head entry', 'Lever press'))
+  ) |> 
+  group_by(sex, response_type, c_trial) |> 
+  median_qi(draw, .width = c(.5, .8, .95)) |> 
+  mutate(
+    obs_width = .upper - .lower
+  ) |> 
+  filter(!(.width == .95 & obs_width < .2)) |> 
   ggplot(aes(x = c_trial, y = draw)) + 
   geom_point(
-    data = plot_b1_data, 
+    data = plot_b2_data, 
     aes(x = c_trial, y = count), 
     alpha = .1, 
     shape = 1
   ) +
-  stat_lineribbon(point_interval = 'median_hdi', alpha = .7) + 
-  scale_fill_manual('Density interval', values = c('grey95', 'grey80', 'grey40')) + 
+  geom_lineribbon(
+    aes(ymin = .lower, ymax = .upper, fill = factor(.width)), 
+    alpha = .7, linewidth = .75
+  ) + 
+  scale_fill_manual('Quantile', values = c('grey40','grey80', 'grey95')) + 
   scale_x_continuous(
     'Trial', 
     breaks = seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10), 
@@ -260,19 +384,313 @@ preds |>
     y = '# Responses'
   ) + 
   classic_bn_theme() +
-  facet_wrap(~drug_label)
+  facet_grid(cols = vars(response_type), rows = vars(sex))
 
-# response type x drug
+ggsave('fig_output/b2_resp_trial_sex_ixn_w_data.png', device = 'png', width = 8, height = 6, units = 'in', dpi = 300)
 
-# trial x response type
+# response type by trial by drug interaction
+preds <- b1_model |> 
+  predictions(
+    newdata = datagrid(
+      c_drug = unique,
+      response_type = unique, 
+      c_trial = seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10)
+    ), 
+    re_formula = NA # exclude uncertainty from REs?
+  ) |> 
+  posterior_draws()
 
-# model 2
-# trial x sex x response type
+preds |> 
+  mutate(
+    response_type = factor(if_else(response_type == 'entries', 'Head entry', 'Lever press')), 
+    drug_label = factor(
+      c_drug, 
+      levels = sort(unique(c_drug)), 
+      labels = unique(plot_b1_data$drug_label)
+    )
+  ) |> 
+  group_by(drug_label, response_type, c_trial) |> 
+  median_qi(draw, .width = c(.5, .8, .95)) |> 
+  mutate(
+    obs_width = .upper - .lower
+  ) |> 
+  filter(!(.width == .95 & obs_width < .2)) |> 
+  ggplot(aes(x = c_trial, y = draw)) + 
+  geom_point(
+    data = plot_b1_data, 
+    aes(x = c_trial, y = count), 
+    alpha = .1, 
+    shape = 1
+  ) +
+  geom_lineribbon(
+    aes(ymin = .lower, ymax = .upper, fill = factor(.width)), 
+    alpha = .7, linewidth = .75
+  ) + 
+  scale_fill_manual('Quantile', values = c('grey40','grey80', 'grey95')) + 
+  scale_x_continuous(
+    'Trial', 
+    breaks = seq(min(plot_b1_data$c_trial), max(plot_b1_data$c_trial), length.out = 10), 
+    labels = round(seq(0, 96, length.out = 10), -1)
+  ) + 
+  labs(
+    x = 'Trial', 
+    y = '# Responses'
+  ) + 
+  classic_bn_theme() +
+  facet_grid(cols = vars(response_type), rows = vars(drug_label))
 
-# trial x response type
+ggsave('fig_output/b1_resp_trial_drug_ixn_w_data.png', device = 'png', width = 7, height = 8, units = 'in', dpi = 300)
+
+# response type by trial by drug interaction
+preds <- b2_model |> 
+  predictions(
+    newdata = datagrid(
+      c_drug = unique,
+      response_type = unique, 
+      c_trial = seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10)
+    ), 
+    re_formula = NA # exclude uncertainty from REs?
+  ) |> 
+  posterior_draws()
+
+preds |> 
+  mutate(
+    response_type = factor(if_else(response_type == 'entries', 'Head entry', 'Lever press')), 
+    drug_label = factor(
+      c_drug, 
+      levels = sort(unique(c_drug)), 
+      labels = unique(plot_b2_data$drug_label)
+    )
+  ) |> 
+  group_by(drug_label, response_type, c_trial) |> 
+  median_qi(draw, .width = c(.5, .8, .95)) |> 
+  mutate(
+    obs_width = .upper - .lower
+  ) |> 
+  filter(!(.width == .95 & obs_width < .2)) |> 
+  ggplot(aes(x = c_trial, y = draw)) + 
+  geom_point(
+    data = plot_b2_data, 
+    aes(x = c_trial, y = count), 
+    alpha = .1, 
+    shape = 1
+  ) +
+  geom_lineribbon(
+    aes(ymin = .lower, ymax = .upper, fill = factor(.width)), 
+    alpha = .7, linewidth = .75
+  ) + 
+  scale_fill_manual('Quantile', values = c('grey40','grey80', 'grey95')) + 
+  scale_x_continuous(
+    'Trial', 
+    breaks = seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10), 
+    labels = round(seq(0, 96, length.out = 10), -1)
+  ) + 
+  labs(
+    x = 'Trial', 
+    y = '# Responses'
+  ) + 
+  classic_bn_theme() +
+  facet_grid(cols = vars(response_type), rows = vars(drug_label))
+
+ggsave('fig_output/b2_resp_trial_drug_ixn_w_data.png', device = 'png', width = 7, height = 8, units = 'in', dpi = 300)
 
 
-# need to also figure out how we could potentially visualize the hurdle effects, 
-# given that there are a lot of significant, sizeable par values. for interpretation, 
-# it is like the probability of making it over the hurdle to make a response. could
-# maybe find a way to visualize this as P(response) varied by predictors.
+# hurdle effects ----------------------------------------------------------
+
+# overall hurdle effects appear stronger, can visualize these by supplying dpar
+# into predictions
+
+# response type by trial by sex interaction
+preds <- b1_model |> 
+  predictions(
+    newdata = datagrid(
+      sex = unique,
+      response_type = unique, 
+      c_trial = seq(min(plot_b1_data$c_trial), max(plot_b1_data$c_trial), length.out = 10)
+    ), 
+    dpar = 'hu',
+    re_formula = NA # exclude uncertainty from REs?
+  ) |> 
+  posterior_draws()
+
+preds |> 
+  mutate(
+    response_type = factor(if_else(response_type == 'entries', 'Head entry', 'Lever press')), 
+  ) |> 
+  group_by(sex, response_type, c_trial) |> 
+  median_qi(draw, .width = c(.5, .8, .95)) |> 
+  mutate(
+    across(c(draw, .upper, .lower), \(x) 1 - x),
+    obs_width = abs((.upper - .lower) / .upper)
+  ) |> 
+  filter(!(.width == .95 & obs_width < .01)) |> 
+  ggplot(aes(x = c_trial, y = draw)) + 
+  geom_lineribbon(
+    aes(ymin = .lower, ymax = .upper, fill = factor(.width)), 
+    alpha = .7, linewidth = .75
+  ) + 
+  ylim(0, 1) +
+  scale_fill_manual('Quantile', values = c('grey40','grey80', 'grey95')) + 
+  scale_x_continuous(
+    'Trial', 
+    breaks = seq(min(plot_b1_data$c_trial), max(plot_b1_data$c_trial), length.out = 10), 
+    labels = round(seq(0, 96, length.out = 10), -1)
+  ) + 
+  labs(
+    x = 'Trial', 
+    y = 'P(Response)'
+  ) + 
+  classic_bn_theme() +
+  facet_grid(cols = vars(response_type), rows = vars(sex))
+
+ggsave('fig_output/hu_b1_resp_trial_sex_ixn.png', device = 'png', width = 7, height = 6, units = 'in', dpi = 300)
+
+preds <- b2_model |> 
+  predictions(
+    newdata = datagrid(
+      sex = unique,
+      response_type = unique, 
+      c_trial = seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10)
+    ), 
+    dpar = 'hu',
+    re_formula = NA # exclude uncertainty from REs?
+  ) |> 
+  posterior_draws()
+
+preds |> 
+  mutate(
+    sex = factor(if_else(sex == 'M', 'Male', 'Female')), 
+    response_type = factor(if_else(response_type == 'entries', 'Head entry', 'Lever press')) 
+  ) |> 
+  group_by(sex, response_type, c_trial) |> 
+  median_qi(draw, .width = c(.5, .8, .95)) |> 
+  mutate(
+    across(c(draw, .upper, .lower), \(x) 1 - x),
+    obs_width = abs((.upper - .lower) / .upper)
+  ) |> 
+  filter(!(.width == .95 & obs_width < .1)) |> 
+  ggplot(aes(x = c_trial, y = draw)) + 
+  geom_lineribbon(
+    aes(ymin = .lower, ymax = .upper, fill = factor(.width)), 
+    alpha = .7, linewidth = .75
+  ) + 
+  ylim(0, 1) +
+  scale_fill_manual('Quantile', values = c('grey40','grey80', 'grey95')) + 
+  scale_x_continuous(
+    'Trial', 
+    breaks = seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10), 
+    labels = round(seq(0, 96, length.out = 10), -1)
+  ) + 
+  labs(
+    x = 'Trial', 
+    y = 'P(Response)'
+  ) + 
+  classic_bn_theme() +
+  facet_grid(cols = vars(response_type), rows = vars(sex))
+
+ggsave('fig_output/hu_b2_resp_trial_sex_ixn.png', device = 'png', width = 7, height = 6, units = 'in', dpi = 300)
+
+# drug
+preds <- b1_model |> 
+  predictions(
+    newdata = datagrid(
+      c_drug = unique,
+      response_type = unique, 
+      c_trial = round(seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10), 5)
+    ), 
+    dpar = 'hu',
+    re_formula = NA # exclude uncertainty from REs?
+  ) |> 
+  posterior_draws()
+
+preds |> 
+  mutate(
+    response_type = factor(if_else(response_type == 'entries', 'Head entry', 'Lever press')), 
+    drug_label = factor(
+      c_drug, 
+      levels = sort(unique(c_drug)), 
+      labels = unique(plot_b1_data$drug_label)
+    )
+  ) |> 
+  group_by(drug_label, response_type, c_trial) |> 
+  median_qi(draw, .width = c(.5, .8, .95)) |> 
+  mutate(
+    across(c(draw, .upper, .lower), \(x) 1 - x),
+    obs_width = abs((.upper - .lower) / .upper)
+  ) |> 
+  filter(!(.width == .95 & obs_width < .2)) |> 
+  ggplot(aes(x = c_trial, y = draw)) + 
+  geom_lineribbon(
+    aes(ymin = .lower, ymax = .upper, fill = factor(.width)), 
+    alpha = .7, linewidth = .75
+  ) + 
+  scale_fill_manual('Quantile', values = c('grey40','grey80', 'grey95')) + 
+  scale_x_continuous(
+    'Trial', 
+    breaks = seq(min(plot_b1_data$c_trial), max(plot_b1_data$c_trial), length.out = 10), 
+    labels = round(seq(0, 96, length.out = 10), -1)
+  ) + 
+  labs(
+    x = 'Trial', 
+    y = 'P(Response)'
+  ) + 
+  classic_bn_theme() +
+  facet_grid(cols = vars(response_type), rows = vars(drug_label))
+
+ggsave('fig_output/hu_b1_resp_trial_drug_ixn.png', device = 'png', width = 7, height = 8, units = 'in', dpi = 300)
+
+# response type by trial by drug interaction
+preds <- b2_model |> 
+  predictions(
+    newdata = datagrid(
+      c_drug = unique,
+      response_type = unique, 
+      c_trial = seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10)
+    ), 
+    dpar = 'hu',
+    re_formula = NA # exclude uncertainty from REs?
+  ) |>
+  posterior_draws()
+
+prd <- preds |>
+  mutate(
+    response_type = factor(if_else(response_type == 'entries', 'Head entry', 'Lever press')), 
+    drug_label = factor(
+      c_drug, 
+      levels = sort(unique(c_drug)), 
+      labels = unique(plot_b2_data$drug_label)
+    )
+  ) |> 
+  group_by(drug_label, response_type, c_trial) |> 
+  median_qi(draw, .width = c(.5, .8, .95)) |> 
+  mutate(
+    across(c(draw, .upper, .lower), \(x) 1 - x)
+  ) |> 
+  mutate(
+    sum_dist = (.upper - draw) + (draw - .lower), 
+    interval = .upper - .lower
+  ) |> 
+  group_by(drug_label, response_type, c_trial, draw, .width) |> 
+  filter(sum_dist == min(sum_dist))
+  
+prd |> 
+  ggplot(aes(x = c_trial, y = draw)) + 
+  geom_lineribbon(
+    aes(ymin = .lower, ymax = .upper, fill = factor(.width)), 
+    alpha = .7, linewidth = .75
+  ) + 
+  scale_fill_manual('Quantile', values = c('grey40','grey80', 'grey95')) + 
+  scale_x_continuous(
+    'Trial', 
+    breaks = seq(min(plot_b2_data$c_trial), max(plot_b2_data$c_trial), length.out = 10), 
+    labels = round(seq(0, 96, length.out = 10), -1)
+  ) + 
+  labs(
+    x = 'Trial', 
+    y = 'P(Response)'
+  ) + 
+  classic_bn_theme() +
+  facet_grid(cols = vars(response_type), rows = vars(drug_label))
+
+ggsave('fig_output/hu_b2_resp_trial_drug_ixn.png', device = 'png', width = 7, height = 8, units = 'in', dpi = 300)
+

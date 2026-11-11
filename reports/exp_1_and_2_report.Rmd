@@ -39,10 +39,52 @@ To account for individuals and potentially cohorts/litters selectively performin
 
 ### Priors
 
-All fixed effect weights (for both the hurdle and count portions of the model) were estimated with weakly informed priors (*Normal*(0, 3)) and random effect variances were estimated with weakly regularizing priors (*Exponential*(1)).
+All fixed effect weights (for both the hurdle and count portions of the model) were estimated with weakly informed priors (*Normal*(0, 3)) and random effect variances were estimated with weakly informed priors (*Exponential*(1)).
 
 ### Sampling
 
 Models were fit with the `brms` package using the `cmdstanr` HMC engine. Parameter posteriors were estimated with 12,000 samples (4,000 burn-in) across 4 chains. Chains demonstrated **acceptable convergence**, verified with a visual analysis and supported by all parameters having Rhat values below 1.01.
 
 ## Results
+
+### Count \~ Model 1
+
+```{r, child='../tables/b1_count_table.md'}
+```
+
+### Hurdle \~ Model 1
+
+```{r, child='../tables/b1_hurdle_table.md'}
+```
+
+### Count \~ Model 2
+
+```{r, child='../tables/b2_count_table.md'}
+```
+
+### Hurdle \~ Model 2
+
+```{r, child='../tables/b2_hurdle_table.md'}
+```
+
+### All together
+
+![Parameter comparison among each model component across both experiments](images/exp_par_comparison.png)
+
+The highest level interaction that appears statistically significant across both models is response type by sex by trial. These parameter estimates are interestingly reversed across experiments. The response type by trial by drug interaction is marginally significant in the positive direction.
+
+![Response type slopes by sex across trials in experiment 1.](images/b1_resp_trial_sex_ixn_w_data-01.png)
+
+![Response type slopes by sex across trials in experiment 2.](images/b2_resp_trial_sex_ixn_w_data-01.png)
+
+![Response type slopes by drug condition across trials in experiment 1.](images/b1_resp_trial_drug_ixn_w_data-01.png)
+
+![Response type slopes by drug condition across trials in experiment 2.](images/b2_resp_trial_drug_ixn_w_data-01.png)
+
+![Response type probability slopes by sex across trials in experiment 1.](images/hu_b1_resp_trial_sex_ixn.png)
+
+![Response type probability slopes by sex across trials in experiment 2.](images/hu_b2_resp_trial_sex_ixn.png)
+
+![Response type probability slopes by drug condition across trials in experiment 1.](images/hu_b1_resp_trial_drug_ixn.png)
+
+![Response type probability slopes by drug condition across trials in experiment 2.](images/hu_b2_resp_trial_drug_ixn.png)
