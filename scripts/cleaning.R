@@ -4,15 +4,81 @@
 
 # load libraries ----------------------------------------------------------
 
-library(tidyverse)
-library(readxl)
+# check for pacman, quietly install if not there
+if (!requireNamespace('pacman', quietly = T)) {
+  install.packages('pacman')
+}
+
+# load or install and load packages needed for analysis
+pacman::p_load(tidyverse, here, readxl)
 
 # load data ---------------------------------------------------------------
 
-raw_exp2 <- read_xlsx('data/exp_2_raw_data.xlsx')
+# autoshaping data
 raw_exp1 <- read_xlsx('data/exp_1_raw_data.xlsx')
+raw_exp2 <- read_xlsx(here('data', 'exp_2_raw_data.xlsx'))
+
+# locomotor data
+loco_raw_exp_2 <- read_xlsx(here('data', 'loco_exp_2_raw_data.xlsx'), col_names = F)
 
 # clean -------------------------------------------------------------------
+
+
+# locomotor ---------------------------------------------------------------
+
+# create cleaner colnames
+colnames(loco_raw_exp_2) <- str_c("v", seq(1, ncol(loco_raw_exp_2), 1))
+
+# remove blank rows
+loco_raw_exp_2 <- loco_raw_exp_2 |> 
+  filter(!is.na(v2))
+
+# create new id col
+loco_raw_exp_2 <- loco_raw_exp_2 |> 
+  mutate(
+    col_ids = if_else(
+      is.na(v1), 
+      v2, 
+      str_c(v1, v2, sep = ' ')
+    ), 
+    col_ids = str_replace_all(str_to_lower(col_ids), '\\s', '_')
+  ) |> 
+  relocate(col_ids) |> 
+  select(-c(v1, v2))
+
+# transpose
+t_loco_exp_2 <- as_tibble(t(loco_raw_exp_2[-1]), .name_repair = 'unique')
+
+colnames(t_loco_exp_2) <- loco_raw_exp_2[[1]]
+
+# pivot and separate out blocks
+long_loco_exp_2 <- t_loco_exp_2 |> 
+  pivot_longer(
+    moves_block_1:stereotypy_episodes_block_2, 
+    names_to = 'metric', 
+    values_to = 'value'
+  ) |> 
+  mutate(
+    block = str_extract(metric, '(?<=block_)\\d'), 
+    metric = str_remove(metric, '_block_\\d')
+  )
+
+# recode dose and add unique rat ids
+long_loco_exp_2 <- long_loco_exp_2 |> 
+  mutate(
+    drug = as.numeric(if_else(dose == 'Saline', "0", dose))
+  ) |> 
+  group_by(`rat_#`, cohort) |> 
+  mutate(
+    rat_id = cur_group_id()
+  )
+
+# write to disk
+write_csv(long_loco_exp_2, here('data', 'loco_exp_2_data_long.csv'))
+
+# autoshaping -------------------------------------------------------------
+
+# these files were significantly different and more difficult to tidy, so get ready
 
 # grab info from colnames, exp2 is sex, exp1 is dose
 sex <- str_extract(colnames(raw_exp2), '(?=...)[A-Z]')
