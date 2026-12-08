@@ -8,7 +8,7 @@
 library(showtext)
 
 # add TNR
-font_add(family = 'Times New Roman', regular = 'times.ttf')
+font_add(family = 'Times New Roman', regular = 'times.ttf', bold = 'timesbd.ttf')
 
 # make font display pretty
 showtext_opts(dpi = 300)
