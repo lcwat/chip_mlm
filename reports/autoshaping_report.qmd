@@ -1,0 +1,100 @@
+---
+title: "Autoshaping models report"
+format:
+  pdf:
+    pdf-engine: pdflatex
+    mainfont: "Times New Roman"
+    sansfont: "Times New Roman Bold"
+    monofont: "Cascadia Code Bold"
+---
+
+# Data preparation
+
+Response numbers were aggregated within trials across levers. These trial-by-trial models assess how response type (e.g., head entry or lever press) interacts with drug dose across the entire course of autoshaping. Another set of models with these data assess the same interaction between response type and drug dose across trials on latency to perform a particular response. Data were processed with R version 4.6.0 and tidyverse family of packages.
+
+# Model specification
+
+## Response counts
+
+Aggregated counts of responses in autoshaping trials served as the main outcome variable. To properly model the discrete counts and address both overdispersion and zero-inflation, we opted for a hurdle negative binomial model fit with the glmmTMB package. This mixed distribution jointly assesses the likelihood of a response being made (Pr(No response)) and the number of responses made (Pr(Count)). Models were broken down by experiment and also sex (due to asymmetric manipulations applied to the groups).
+
+## Response latency
+
+Latency to response was the main outcome variable for this set of models. We opted to use a hurdle gamma likelihood to jointly address the positive skew common in response time (Pr(Response time)) data and the zero-inflated response times (Pr(No response)) common to autoshaping procedures. We used the glmmTMB package to fit these models.
+
+## More details
+
+For both sets of models, we fit separate models for sex and experiment data. We included cohort as a fixed effect to investigate whether litter groups had any meaningful effect on our results. We also used a maximal random effects structure grouping response counts/latencies trial and response type slopes/interactions on individual subjects to account for different strategies being implemented by individuals (i.e., goal-tracking and sign-tracking). All continuous predictors were standardized and categorical predictors effect-coded. Models were fit as full factorial models including `drug dose` (continuous), `trial` (continuous), `response type` (categorical), and `cohort` (categorical).
+
+# Results
+
+# Tables
+
+## Response count
+
+### Experiment 1
+
+#### Females
+
+{{< include ../tables/m1_female.md >}}
+
+#### Males
+
+{{< include ../tables/m1_male.md >}}
+
+### Experiment 2
+
+#### Females
+
+{{< include ../tables/m2_female.md >}}
+
+#### Males
+
+{{< include ../tables/m2_male.md >}}
+
+## Response Latency
+
+### Experiment 1
+
+#### Females
+
+{{< include ../tables/lm1_female.md >}}
+
+#### Males
+
+{{< include ../tables/lm1_male.md >}}
+
+### Experiment 2
+
+#### Females
+
+{{< include ../tables/lm2_female.md >}}
+
+#### Males
+
+{{< include ../tables/lm2_male.md >}}
+
+# Figures: Parameter summaries across sex
+
+## Response Count
+
+![](images/cd1_intervals.png)
+
+Note the high level cohort interactions for the hurdle and count components of the model. Also of interest, these cohort effects are popping out specifically for females in experiment 1.
+
+![](images/cd2_intervals-01.png)
+
+Cohort interactions not as evident in the second experiment, but still see female cohort effects that we don't see in the males.
+
+## Response Latency
+
+![](images/ld1_intervals.png)
+
+Hurdle component of this model should function the same as the previous response count model. So, we end up seeing the same high-level cohort interactions with the hurdle model for only females.
+
+![](images/ld2_intervals.png)
+
+Same story for experiment 2 as with the response count models. We see fewer, but still eyebrow-raising number of high-level cohort interactions.
+
+# Figures: Female cohort interactions
+

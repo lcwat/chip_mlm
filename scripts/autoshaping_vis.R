@@ -11,7 +11,7 @@ if (!requireNamespace('pacman', quietly = T)) {
 }
 
 # load or install and load packages needed for analysis
-pacman::p_load(tidyverse, broom.mixed, here, DHARMa, emmeans)
+pacman::p_load(tidyverse, broom.mixed, here, DHARMa, emmeans, marginaleffects)
 
 # theme for plots
 source('util/classic_bn_theme.r')
@@ -332,4 +332,133 @@ ggsave(
   width = 10, height = 5, units = 'in', dpi = 300
 )
 
+# experiment 2
+
+f <- tidy(rm2_f) |> 
+  filter(effect == 'fixed') |> 
+  add_column(experiment = 2, sex = 'Female')
+m <- tidy(rm2_m) |> 
+  filter(effect == 'fixed') |> 
+  add_column(experiment = 2, sex = 'Male')
+
+alltogether <- bind_rows(f, m) |> 
+  mutate(
+    clean_term = term |> 
+      str_replace_all('c_|1', '') |> 
+      str_replace_all('_', ' ') |> 
+      str_replace_all(':', ' x '), 
+    sig = if_else(p.value < .05, T, F),
+    model_component = if_else(component == 'cond', 'count', 'hurdle')
+  ) |> 
   
+  # arrange terms
+  mutate(
+    term_level = str_count(clean_term, ' x '), 
+    clean_term = fct_reorder(clean_term, term_level)
+  )
+
+alltogether |> 
+  filter(clean_term != '(Intercept)') |> 
+  ggplot(aes(x = estimate, y = factor(clean_term), color = factor(sig), linetype = factor(sex))) + 
+  
+  geom_pointrange(
+    aes(xmin = estimate - 2 * std.error, xmax = estimate + 2 * std.error), 
+    position = position_dodge(orientation = 'y', width = 1)
+  ) + 
+  
+  geom_vline(xintercept = 0, linetype = 1, color = 'grey') + 
+  
+  # labels
+  labs(
+    x = 'Estimate', 
+    y = '', 
+    title = 'Experiment 2', 
+    caption = 'Black point intervals are significant at p < .05 level. Bars represent +/- 2 S.E.'
+  ) +
+  
+  # scales
+  scale_color_manual(guide = 'none', values = c('grey', 'black')) +
+  scale_linetype_manual('Sex', values = c(3, 1)) + 
+  
+  # theme
+  classic_bn_theme() +
+  theme(
+    legend.key.width = unit(.5, 'in')
+  ) +
+  
+  # facets
+  facet_wrap(~model_component, scales = 'free_x')
+
+# save
+ggsave(
+  here('fig_output', 'cd2_intervals.png'), device = 'png', 
+  width = 10, height = 5, units = 'in', dpi = 300
+)
+
+# high-level interactions -------------------------------------------------
+
+# noticed that models of female rats found high-level cohort interactions that 
+# were not present for the males, lets explore that further with some plots
+
+# experiment 1 ------------------------------------------------------------
+
+# response type, drug, cohort
+rm1_f_preds <- rm1_f |> 
+  predictions(
+    newdata = datagrid(
+      c_drug = unique,
+      cohort = unique,
+      response_type = unique
+    ), 
+    re.form = NA
+  )
+
+# maybe add raw data? 
+rm1_f_preds |> 
+  ggplot() + 
+  geom_col(aes(x = factor(c_drug), y = estimate), fill = 'grey', width = .6) +
+  geom_errorbar(
+    aes(x = factor(c_drug), y = estimate, ymin = conf.low, ymax = conf.high), 
+    width = .2
+  ) + 
+  geom_point(
+    data = d1_female, 
+    aes(x = factor(c_drug), y = count, group = factor(rat)), 
+    stat = 'summary',
+    fun = 'mean',
+    alpha = .6,
+    shape = 1,
+    position = position_jitterdodge(jitter.height = 0, dodge.width = .1)
+  ) +
+  geom_hline(yintercept = 0, linetype = 3, color = 'grey30') +
+  # labels
+  labs(
+    y = '# Responses', 
+    title = 'Experiment 1',
+    subtitle = 'Females', 
+    caption = 'Error bars represent 95% C.I., circles represent individual mean responses.'
+  ) + 
+  
+  # scales
+  scale_x_discrete(
+    'Drug dose', labels = c('Saline', str_c(unique(d1_female$drug)[-1], ' mg/kg'))
+  ) + 
+  
+  classic_bn_theme() + 
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  facet_grid(
+    cols = vars(response_type), 
+    rows = vars(cohort), 
+    labeller = labeller(
+      response_type = c('entries' = 'Head entries', 'lever' = 'Lever presses'), 
+      cohort = c('jackson_a' = 'Jackson A', 'jackson_c' = 'Jackson C', 'page_6' = 'Page 6')
+    )
+  )
+
+# save
+ggsave(
+  here('fig_output', 'exp1_f_rt_drug_cohort.png'), device = 'png', 
+  width = 6, height = 8, units = 'in', dpi = 300
+)
+
+
